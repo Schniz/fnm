@@ -39,12 +39,14 @@ impl Shell for Zsh {
             VersionFileStrategy::Local => formatdoc!(
                 r"
                     if [[ {version_file_exists_condition} ]]; then
-                        fnm use --silent-if-unchanged
+                        fnm use --silent-if-unchanged --on-cd
                     fi
                 ",
                 version_file_exists_condition = version_file_exists_condition,
             ),
-            VersionFileStrategy::Recursive => String::from(r"fnm use --silent-if-unchanged"),
+            VersionFileStrategy::Recursive => {
+                String::from(r"fnm use --silent-if-unchanged --on-cd")
+            }
         };
         Ok(formatdoc!(
             r"

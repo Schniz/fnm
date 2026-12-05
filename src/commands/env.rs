@@ -143,12 +143,6 @@ impl Command for Env {
             set_path_for_multishell(&multishell_path);
             let config_with_multishell =
                 config.clone().with_multishell_path(multishell_path.clone());
-            let use_cmd = Use {
-                version: None,
-                install_if_missing: false,
-                silent_if_unchanged: true,
-                info_to_stderr: true,
-            };
             let should_force_stderr_color = !std::io::stdout().is_terminal()
                 && std::io::stderr().is_terminal()
                 && std::env::var_os("NO_COLOR").is_none();
@@ -156,7 +150,7 @@ impl Command for Env {
                 colored::control::set_override(true);
             }
             // Ignore errors - if there's no version file, that's fine
-            let _ = use_cmd.apply(&config_with_multishell);
+            let _ = Use::apply_on_shell_startup(&config_with_multishell);
             if should_force_stderr_color {
                 colored::control::unset_override();
             }
