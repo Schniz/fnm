@@ -11,6 +11,7 @@ use crate::version::Version;
 use crate::version_file_strategy::VersionFileStrategy;
 use crate::{config::FnmConfig, user_version_reader::UserVersionReader};
 use colored::Colorize;
+use std::ffi::OsStr;
 use std::path::Path;
 use thiserror::Error;
 
@@ -26,15 +27,35 @@ pub struct Use {
     #[clap(long)]
     pub silent_if_unchanged: bool,
 
-    /// Print informational output to stderr (used internally by `fnm env`)
-    #[clap(skip)]
-    pub info_to_stderr: bool,
+    /// Honor the directory allowlist when called by a shell hook.
+    #[clap(long, hide = true)]
+    pub on_cd: bool,
 }
 
 impl Command for Use {
     type Error = Error;
 
     fn apply(self, config: &FnmConfig) -> Result<(), Self::Error> {
+        self.apply_with_output(config, false)
+    }
+}
+
+impl Use {
+    pub(super) fn apply_on_shell_startup(config: &FnmConfig) -> Result<(), Error> {
+        Self {
+            version: None,
+            install_if_missing: false,
+            silent_if_unchanged: true,
+            on_cd: true,
+        }
+        .apply_with_output(config, true)
+    }
+
+    fn apply_with_output(self, config: &FnmConfig, info_to_stderr: bool) -> Result<(), Error> {
+        if self.on_cd && !allows_automatic_use() {
+            return Ok(());
+        }
+
         let multishell_path = config.multishell_path().ok_or(Error::FnmEnvWasNotSourced)?;
         warn_if_multishell_path_not_in_path_env_var(multishell_path, config);
 
@@ -100,7 +121,7 @@ impl Command for Use {
         };
 
         if !self.silent_if_unchanged || will_version_change(&version_path, config) {
-            if self.info_to_stderr {
+            if info_to_stderr {
                 outln!(config, Error, "{}", message);
             } else {
                 outln!(config, Info, "{}", message);
@@ -120,6 +141,26 @@ impl Command for Use {
 
         Ok(())
     }
+}
+
+fn allows_automatic_use() -> bool {
+    let Some(roots) = std::env::var_os("FNM_USE_ON_CD_DIRS").filter(|roots| !roots.is_empty())
+    else {
+        return true;
+    };
+
+    std::env::current_dir().is_ok_and(|current_dir| matches_allowed_directory(&current_dir, &roots))
+}
+
+fn matches_allowed_directory(current_dir: &Path, roots: &OsStr) -> bool {
+    let Ok(current_dir) = current_dir.canonicalize() else {
+        return false;
+    };
+
+    std::env::split_paths(roots)
+        .filter(|root| root.is_absolute())
+        .filter_map(|root| root.canonicalize().ok())
+        .any(|root| current_dir.starts_with(root))
 }
 
 fn will_version_change(resolved_path: &Path, config: &FnmConfig) -> bool {
@@ -152,7 +193,7 @@ fn install_new_version(
         version: Some(UserVersionReader::Direct(requested_version)),
         install_if_missing: true,
         silent_if_unchanged: false,
-        info_to_stderr: false,
+        on_cd: false,
     }
     .apply(config)?;
 
@@ -259,4 +300,49 @@ pub enum InferVersionError {
     Local,
     #[error("Could not find any version to use. Maybe you don't have a default version set?\nTry running `fnm default <VERSION>` to set one,\nor create a .node-version file inside your project to declare a Node.js version.")]
     Recursive,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allowlist_matches_absolute_roots_and_their_children() {
+        let temp = tempfile::tempdir().unwrap();
+        let project = temp.path().join("project one");
+        let child = project.join("child");
+        let other = temp.path().join("project one-other");
+        std::fs::create_dir_all(&child).unwrap();
+        std::fs::create_dir(&other).unwrap();
+
+        let missing = temp.path().join("missing");
+        let roots = std::env::join_paths([Path::new("relative"), &missing, &project]).unwrap();
+
+        assert!(matches_allowed_directory(&project, &roots));
+        assert!(matches_allowed_directory(&child, &roots));
+        assert!(!matches_allowed_directory(&other, &roots));
+        assert!(!matches_allowed_directory(temp.path(), &roots));
+        assert!(!matches_allowed_directory(&missing, &roots));
+    }
+
+    #[test]
+    fn allowlist_uses_the_targets_of_directory_links() {
+        let temp = tempfile::tempdir().unwrap();
+        let project = temp.path().join("project");
+        let other = temp.path().join("other");
+        std::fs::create_dir(&project).unwrap();
+        std::fs::create_dir(&other).unwrap();
+
+        let linked_project = temp.path().join("linked-project");
+        let linked_other = project.join("linked-other");
+        fs::symlink_dir(&project, &linked_project).unwrap();
+        fs::symlink_dir(&other, &linked_other).unwrap();
+
+        let roots = std::env::join_paths([&project]).unwrap();
+        assert!(matches_allowed_directory(&linked_project, &roots));
+        assert!(!matches_allowed_directory(&linked_other, &roots));
+
+        let roots = std::env::join_paths([&linked_project]).unwrap();
+        assert!(matches_allowed_directory(&project, &roots));
+    }
 }

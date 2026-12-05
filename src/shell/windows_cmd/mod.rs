@@ -28,17 +28,18 @@ impl Shell for WindowsCmd {
     }
 
     fn use_on_cd(&self, config: &crate::config::FnmConfig) -> anyhow::Result<String> {
-        let path = config.base_dir_with_default().join("cd.cmd");
+        // Older fnm versions still write cd.cmd, which may be in use by another session.
+        let path = config.base_dir_with_default().join("fnm-cd.cmd");
         create_cd_file_at(&path).map_err(|source| {
             anyhow::anyhow!(
-                "Can't create cd.cmd file for use-on-cd at {}: {}",
+                "Can't create the use-on-cd script at {}: {}",
                 path.display(),
                 source
             )
         })?;
         let path = path
             .to_str()
-            .ok_or_else(|| anyhow::anyhow!("Can't read path to cd.cmd"))?;
+            .ok_or_else(|| anyhow::anyhow!("Can't read path to the use-on-cd script"))?;
         Ok(format!("doskey cd=\"{path}\" $*"))
     }
 }
@@ -56,18 +57,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn use_on_cd_quotes_macro_path() {
-        let base_dir = std::env::temp_dir().join("fnm cmd test with spaces");
-        std::fs::create_dir_all(&base_dir).unwrap();
+    fn use_on_cd_quotes_macro_path_and_preserves_legacy_script() {
+        let temp = tempfile::Builder::new()
+            .prefix("fnm cmd test with spaces")
+            .tempdir()
+            .unwrap();
+        let base_dir = temp.path().to_path_buf();
+        let legacy = base_dir.join("cd.cmd");
+        std::fs::write(&legacy, "legacy script").unwrap();
         let config = crate::config::FnmConfig::default().with_base_dir(Some(base_dir.clone()));
         let output = WindowsCmd.use_on_cd(&config).unwrap();
 
         assert!(output.starts_with("doskey cd=\""));
-        assert!(output.ends_with("\" $*"));
+        assert!(output.ends_with("fnm-cd.cmd\" $*"));
         assert!(output.contains("with spaces"));
-        assert!(output.contains("cd.cmd"));
-
-        std::fs::remove_file(base_dir.join("cd.cmd")).unwrap();
-        std::fs::remove_dir_all(base_dir).unwrap();
+        assert!(base_dir.join("fnm-cd.cmd").is_file());
+        assert_eq!(std::fs::read_to_string(legacy).unwrap(), "legacy script");
     }
 }

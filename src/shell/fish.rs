@@ -35,12 +35,14 @@ impl Shell for Fish {
             VersionFileStrategy::Local => formatdoc!(
                 r"
                     if {version_file_exists_condition}
-                        fnm use --silent-if-unchanged
+                        fnm use --silent-if-unchanged --on-cd
                     end
                 ",
                 version_file_exists_condition = version_file_exists_condition,
             ),
-            VersionFileStrategy::Recursive => String::from(r"fnm use --silent-if-unchanged"),
+            VersionFileStrategy::Recursive => {
+                String::from(r"fnm use --silent-if-unchanged --on-cd")
+            }
         };
         Ok(formatdoc!(
             r"

@@ -14,6 +14,25 @@ Here’s a list of these features and capabilities:
 
 This allows you do avoid thinking about `fnm use`, and only `cd <DIR>` to make it work.
 
+#### Limit automatic switching to selected directories
+
+Set and export `FNM_USE_ON_CD_DIRS` in your shell profile before evaluating `fnm env --use-on-cd`. List absolute project paths using the path format of your fnm executable, with `:` between paths on Linux and macOS or `;` on Windows. Automatic switching runs at startup and on directory changes inside those directories and their descendants.
+
+For Bash or Zsh on Linux and macOS:
+
+```sh
+export FNM_USE_ON_CD_DIRS="$HOME/src/project:$HOME/src/another project"
+eval "$(fnm env --use-on-cd)"
+```
+
+In PowerShell on Windows, set the variable with `$env:FNM_USE_ON_CD_DIRS = 'C:\src\project;D:\work\another project'`.
+
+fnm resolves directory links to their targets before comparing paths. Use the spelling of each directory on disk. fnm skips relative paths and paths it cannot resolve. Leave the variable unset or empty to allow switching everywhere.
+
+Outside the listed directories, fnm keeps the current Node version when you change directories. You can still run `fnm use` manually. Inside them, the version-file strategy works as usual, including searching parent directories in recursive mode.
+
+After upgrading fnm, open a fresh shell to load the matching hook.
+
 ### `--version-file-strategy=recursive`
 
 **✅ Highly recommended**

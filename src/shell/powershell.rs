@@ -34,11 +34,13 @@ impl Shell for PowerShell {
         let autoload_hook = match config.version_file_strategy() {
             VersionFileStrategy::Local => formatdoc!(
                 r"
-                    If ({version_file_exists_condition}) {{ & fnm use --silent-if-unchanged }}
+                    If ({version_file_exists_condition}) {{ & fnm use --silent-if-unchanged --on-cd }}
                 ",
                 version_file_exists_condition = version_file_exists_condition,
             ),
-            VersionFileStrategy::Recursive => String::from(r"fnm use --silent-if-unchanged"),
+            VersionFileStrategy::Recursive => {
+                String::from(r"fnm use --silent-if-unchanged --on-cd")
+            }
         };
         Ok(formatdoc!(
             r"
