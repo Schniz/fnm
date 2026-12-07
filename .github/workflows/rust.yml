@@ -5,9 +5,10 @@ on:
   push:
     branches:
       - master
+  workflow_call:
 
 concurrency:
-  group: ci-${{ github.head_ref }}
+  group: ci-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
 env:
