@@ -1,0 +1,223 @@
+name: draft release
+
+on:
+  push:
+    branches:
+      - master
+    # The changesets bot bumps package.json when the "Version Packages" PR merges.
+    paths:
+      - package.json
+  workflow_dispatch:
+
+# One draft at a time. Never cancel a run that is uploading release assets.
+concurrency:
+  group: draft-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      should_release: ${{ steps.version.outputs.should_release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Read version and check for an existing tag
+        id: version
+        run: |
+          set -euo pipefail
+
+          VERSION="$(jq -r '.version // empty' package.json)"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "null" ]; then
+            echo "::error::Could not read a version from package.json"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          # An existing tag means the maintainer already published this version,
+          # so there is nothing to draft. `ls-remote --exit-code` returns 2 when
+          # no ref matches; any other non-zero code is a real failure.
+          status=0
+          git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" > /dev/null || status=$?
+
+          case "$status" in
+            0)
+              echo "::notice::Tag v${VERSION} already exists on origin; skipping draft release"
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              SHOULD_RELEASE=false
+              ;;
+            2)
+              echo "should_release=true" >> "$GITHUB_OUTPUT"
+              SHOULD_RELEASE=true
+              ;;
+            *)
+              echo "::error::git ls-remote failed with exit code ${status}"
+              exit 1
+              ;;
+          esac
+
+          {
+            echo "### draft release: check"
+            echo ""
+            echo "- version: \`${VERSION}\`"
+            echo "- should release: \`${SHOULD_RELEASE}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build binaries
+    needs: check
+    if: needs.check.outputs.should_release == 'true'
+    # `packages: write` is for rust.yml's run-on-arch-action step, which caches
+    # container images in GHCR with the workflow token.
+    permissions:
+      contents: read
+      packages: write
+    # The only call to rust.yml in this workflow: its concurrency group is keyed
+    # on run_id, so a second call would cancel the first.
+    uses: ./.github/workflows/rust.yml
+
+  draft:
+    name: Draft GitHub release
+    needs: [check, build]
+    if: needs.check.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+
+      # No `name`, so every artifact lands in artifacts/<artifact-name>/<file>.
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Verify artifacts
+        run: |
+          set -euo pipefail
+
+          expected=(
+            "fnm-linux/fnm"
+            "fnm-macos/fnm"
+            "fnm-arm64/fnm"
+            "fnm-arm32/fnm"
+            "fnm-windows/fnm.exe"
+          )
+
+          missing=0
+          for file in "${expected[@]}"; do
+            if [ ! -f "artifacts/${file}" ]; then
+              echo "::error::Missing expected artifact file: artifacts/${file}"
+              missing=1
+            fi
+          done
+
+          ls -lR artifacts
+          [ "$missing" -eq 0 ]
+
+      - name: Package zips
+        run: |
+          set -euo pipefail
+
+          mkdir -p dist
+
+          # download-artifact does not preserve file modes, so restore them.
+          chmod 755 \
+            artifacts/fnm-linux/fnm \
+            artifacts/fnm-macos/fnm \
+            artifacts/fnm-arm64/fnm \
+            artifacts/fnm-arm32/fnm
+          chmod 644 artifacts/fnm-windows/fnm.exe
+
+          # `-j` keeps the zip flat (only `fnm` / `fnm.exe` at the root), which
+          # is the layout .ci/install.sh, scoop and winget expect.
+          for target in linux macos arm64 arm32; do
+            zip -q -X -9 -j "dist/fnm-${target}.zip" "artifacts/fnm-${target}/fnm"
+          done
+          zip -q -X -9 -j "dist/fnm-windows.zip" artifacts/fnm-windows/fnm.exe
+
+      - name: Verify zip layout and modes
+        run: |
+          set -euo pipefail
+
+          for target in linux macos arm64 arm32; do
+            zip="dist/fnm-${target}.zip"
+
+            entries="$(unzip -Z -1 "$zip")"
+            if [ "$entries" != "fnm" ]; then
+              echo "::error::${zip} must contain only 'fnm', got: ${entries}"
+              exit 1
+            fi
+
+            listing="$(unzip -Z "$zip")"
+            if ! grep -q -- '-rwxr-xr-x .* fnm$' <<< "$listing"; then
+              echo "::error::${zip} does not store fnm with executable permissions"
+              echo "$listing"
+              exit 1
+            fi
+          done
+
+          entries="$(unzip -Z -1 dist/fnm-windows.zip)"
+          if [ "$entries" != "fnm.exe" ]; then
+            echo "::error::dist/fnm-windows.zip must contain only 'fnm.exe', got: ${entries}"
+            exit 1
+          fi
+
+      - name: Extract release notes
+        run: |
+          set -euo pipefail
+
+          node .ci/extract-changelog.js "$VERSION" > release-notes.md
+          cat release-notes.md
+
+      - name: Create or refresh draft release
+        run: |
+          set -euo pipefail
+
+          tag="v${VERSION}"
+
+          # Drafts are invisible to `gh release view <tag>`, so list releases and
+          # delete an existing draft for this tag before recreating it.
+          # Assign first: a failed `gh api` must abort the job, not silently
+          # skip the cleanup and leave two drafts for the same tag.
+          ids="$(
+            gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+              --jq '.[] | select(.draft) | "\(.id) \(.tag_name)"' |
+              awk -v tag="$tag" '$2 == tag { print $1 }'
+          )"
+          for id in $ids; do
+            echo "Deleting existing draft release ${id} for ${tag}"
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${id}"
+          done
+
+          # `--draft` does not create the tag. Publishing in the UI creates it as
+          # the maintainer, which is what triggers release-to-cargo.yml.
+          url="$(gh release create "$tag" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "$tag" \
+            --notes-file release-notes.md \
+            dist/*.zip)"
+
+          {
+            echo "### draft release: ${tag}"
+            echo ""
+            echo "Created from \`${GITHUB_SHA}\`."
+            echo ""
+            echo "Review the assets and notes, then publish: ${url}"
+            echo ""
+            echo "Publishing creates the tag as you, which triggers \`release-to-cargo.yml\`."
+          } >> "$GITHUB_STEP_SUMMARY"
