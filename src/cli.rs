@@ -27,8 +27,8 @@ pub enum SubCommand {
     /// should be evaluated by your shell to create a fnm-ready environment.
     ///
     /// Each shell has its own syntax of evaluating a dynamic expression.
-    /// For example, evaluating fnm on Bash and Zsh would look like `eval "$(fnm env)"`.
-    /// In Fish, evaluating would look like `fnm env | source`
+    /// For example, evaluating fnm on Bash and Zsh would look like `eval "$(fnm env --shell bash)"`.
+    /// In Fish, evaluating would look like `fnm env --shell fish | source`
     #[clap(name = "env", bin_name = "env")]
     Env(commands::env::Env),
 
@@ -44,7 +44,7 @@ pub enum SubCommand {
     #[clap(name = "unalias", bin_name = "unalias")]
     Unalias(commands::unalias::Unalias),
 
-    /// Set a version as the default version
+    /// Set a version as the default version or get the current default version.
     ///
     /// This is a shorthand for `fnm alias VERSION default`
     #[clap(name = "default", bin_name = "default")]

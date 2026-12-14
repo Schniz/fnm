@@ -34,14 +34,11 @@ impl LtsType {
         versions: &'vec [IndexedNodeVersion],
     ) -> Option<&'vec IndexedNodeVersion> {
         match self {
-            Self::Latest => versions.iter().filter(|x| x.lts.is_some()).last(),
-            Self::CodeName(s) => versions
-                .iter()
-                .filter(|x| match &x.lts {
-                    None => false,
-                    Some(x) => s.to_lowercase() == x.to_lowercase(),
-                })
-                .last(),
+            Self::Latest => versions.iter().rfind(|x| x.lts.is_some()),
+            Self::CodeName(s) => versions.iter().rfind(|x| match &x.lts {
+                None => false,
+                Some(x) => s.to_lowercase() == x.to_lowercase(),
+            }),
         }
     }
 }

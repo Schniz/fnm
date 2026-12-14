@@ -37,26 +37,37 @@ impl Shell for Zsh {
         };
         let autoload_hook = match config.version_file_strategy() {
             VersionFileStrategy::Local => formatdoc!(
-                r#"
+                r"
                     if [[ {version_file_exists_condition} ]]; then
                         fnm use --silent-if-unchanged
                     fi
-                "#,
+                ",
                 version_file_exists_condition = version_file_exists_condition,
             ),
             VersionFileStrategy::Recursive => String::from(r"fnm use --silent-if-unchanged"),
         };
         Ok(formatdoc!(
-            r#"
+            r"
                 autoload -U add-zsh-hook
                 _fnm_autoload_hook () {{
                     {autoload_hook}
                 }}
 
-                add-zsh-hook chpwd _fnm_autoload_hook \
-                    && _fnm_autoload_hook
-            "#,
+                add-zsh-hook -D chpwd _fnm_autoload_hook
+                add-zsh-hook chpwd _fnm_autoload_hook
+            ",
             autoload_hook = autoload_hook
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn use_on_cd_removes_existing_hook_before_adding() {
+        let output = Zsh.use_on_cd(&crate::config::FnmConfig::default()).unwrap();
+        assert!(output.contains("add-zsh-hook -D chpwd _fnm_autoload_hook"));
     }
 }
