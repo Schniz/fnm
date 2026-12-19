@@ -3,6 +3,7 @@ use super::install::Install;
 use crate::current_version::current_version;
 use crate::fs;
 use crate::installed_versions;
+use crate::log_level::LogLevel;
 use crate::outln;
 use crate::shell;
 use crate::system_version;
@@ -99,11 +100,13 @@ impl Command for Use {
             }
         };
 
-        if !self.silent_if_unchanged || will_version_change(&version_path, config) {
+        if config.log_level().is_writable(LogLevel::Info)
+            && (!self.silent_if_unchanged || will_version_change(&version_path, config))
+        {
             if self.info_to_stderr {
-                outln!(config, Error, "{}", message);
+                eprintln!("{message}");
             } else {
-                outln!(config, Info, "{}", message);
+                println!("{message}");
             }
         }
 
