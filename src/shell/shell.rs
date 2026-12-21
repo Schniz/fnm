@@ -2,6 +2,45 @@ use std::fmt::{Debug, Display};
 use std::path::Path;
 
 use clap::ValueEnum;
+use indoc::formatdoc;
+
+use crate::config::FnmConfig;
+use crate::version_file_strategy::VersionFileStrategy;
+
+// Bash and Zsh subshells inherit a copy of the environment, but share the link
+// that `fnm use` updates. Only copy it on the first use at a deeper shell level.
+pub(super) fn use_on_cd_hook(config: &FnmConfig, hook: &str, depth: &str) -> String {
+    let should_use = match config.version_file_strategy() {
+        VersionFileStrategy::Local if config.resolve_engines() => {
+            "[[ -f .node-version || -f .nvmrc || -f package.json ]]"
+        }
+        VersionFileStrategy::Local => "[[ -f .node-version || -f .nvmrc ]]",
+        VersionFileStrategy::Recursive => "true",
+    };
+
+    // Only replace the link name: Git Bash uses different path formats in
+    // PATH and FNM_MULTISHELL_PATH, and prepending would leave the parent on PATH.
+    formatdoc!(
+        r#"
+            __fnm_multishell_depth=${depth}
+            {hook}() {{
+                if {should_use}; then
+                    if (( {depth} > __fnm_multishell_depth )); then
+                        local __fnm_old="${{FNM_MULTISHELL_PATH##*[\\/]}}" __fnm_new || return $?
+                        __fnm_new=$(fnm env --fork-multishell "$FNM_MULTISHELL_PATH") || return $?
+                        export FNM_MULTISHELL_PATH="${{FNM_MULTISHELL_PATH%"$__fnm_old"}}$__fnm_new" || return $?
+                        export PATH="${{PATH//"$__fnm_old"/$__fnm_new}}" || return $?
+                        __fnm_multishell_depth=${depth}
+                    fi
+                    fnm use --silent-if-unchanged
+                fi
+            }}
+        "#,
+        should_use = should_use,
+        hook = hook,
+        depth = depth,
+    )
+}
 
 pub trait Shell: Debug {
     fn path(&self, path: &Path) -> anyhow::Result<String>;
