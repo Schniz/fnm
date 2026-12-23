@@ -1,4 +1,5 @@
 use super::command::Command;
+use crate::alias::StoredAlias;
 use crate::config::FnmConfig;
 use crate::fs::remove_symlink_dir;
 use crate::installed_versions;
@@ -85,6 +86,21 @@ impl Command for Uninstall {
 
         Ok(())
     }
+}
+
+/// What `remove_version` removed besides the version itself.
+#[allow(dead_code)]
+#[derive(Debug)]
+pub struct RemovedVersion {
+    pub aliases: Vec<StoredAlias>,
+}
+
+/// Removes an installed version and the aliases left dangling by it.
+/// Prints nothing.
+#[allow(dead_code)]
+pub fn remove_version(config: &FnmConfig, version: &Version) -> Result<RemovedVersion, Error> {
+    let _ = (config, version);
+    todo!()
 }
 
 #[derive(Debug, Error)]
