@@ -52,19 +52,7 @@ impl Command for Uninstall {
             .to_version(&all_versions, config)
             .ok_or(Error::CantFindVersion)?;
 
-        let matching_aliases = version.find_aliases(config)?;
-        let root_path = version
-            .root_path(config)
-            .ok_or_else(|| Error::RootPathNotFound {
-                version: version.clone(),
-            })?;
-
-        debug!(
-            "Removing Node version from {root_path}",
-            root_path = root_path.display()
-        );
-        std::fs::remove_dir_all(root_path)
-            .map_err(|source| Error::CantDeleteNodeVersion { source })?;
+        let removed = remove_version(config, version)?;
         outln!(
             config,
             Info,
@@ -72,10 +60,7 @@ impl Command for Uninstall {
             version.v_str().cyan()
         );
 
-        for alias in matching_aliases {
-            debug!("Removing alias from {}", alias.path().display());
-            remove_symlink_dir(alias.path())
-                .map_err(|source| Error::CantDeleteSymlink { source })?;
+        for alias in removed.aliases {
             outln!(
                 config,
                 Info,
@@ -89,7 +74,6 @@ impl Command for Uninstall {
 }
 
 /// What `remove_version` removed besides the version itself.
-#[allow(dead_code)]
 #[derive(Debug)]
 pub struct RemovedVersion {
     pub aliases: Vec<StoredAlias>,
@@ -97,10 +81,26 @@ pub struct RemovedVersion {
 
 /// Removes an installed version and the aliases left dangling by it.
 /// Prints nothing.
-#[allow(dead_code)]
 pub fn remove_version(config: &FnmConfig, version: &Version) -> Result<RemovedVersion, Error> {
-    let _ = (config, version);
-    todo!()
+    let aliases = version.find_aliases(config)?;
+    let root_path = version
+        .root_path(config)
+        .ok_or_else(|| Error::RootPathNotFound {
+            version: version.clone(),
+        })?;
+
+    debug!(
+        "Removing Node version from {root_path}",
+        root_path = root_path.display()
+    );
+    std::fs::remove_dir_all(root_path).map_err(|source| Error::CantDeleteNodeVersion { source })?;
+
+    for alias in &aliases {
+        debug!("Removing alias from {}", alias.path().display());
+        remove_symlink_dir(alias.path()).map_err(|source| Error::CantDeleteSymlink { source })?;
+    }
+
+    Ok(RemovedVersion { aliases })
 }
 
 #[derive(Debug, Error)]
