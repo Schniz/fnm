@@ -69,6 +69,10 @@ pub enum SubCommand {
     /// > is pointing to, along with the other aliases that point to the same version.
     #[clap(name = "uninstall", bin_name = "uninstall", visible_aliases = &["uni"])]
     Uninstall(commands::uninstall::Uninstall),
+
+    /// Uninstall old versions, keeping the newest install per major version (per minor for 0.x), the current version, and any version an alias points to.
+    #[clap(name = "prune", bin_name = "prune")]
+    Prune(commands::prune::Prune),
 }
 
 impl SubCommand {
@@ -86,6 +90,7 @@ impl SubCommand {
             Self::Exec(cmd) => cmd.call(config),
             Self::Uninstall(cmd) => cmd.call(config),
             Self::Unalias(cmd) => cmd.call(config),
+            Self::Prune(cmd) => cmd.call(config),
         }
     }
 }
