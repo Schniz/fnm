@@ -66,6 +66,23 @@ mod tests {
     }
 
     #[test]
+    fn test_node_version_comment_lines() {
+        let directory = TempDir::new().unwrap();
+        let file = directory.path().join(".node-version");
+        let config = FnmConfig::default();
+        std::fs::write(&file, "  # pinned for CI\r\n\r\n14\r\n# LTS\r\n").unwrap();
+        assert_eq!(
+            get_user_version_for_directory(directory.path(), &config),
+            Some(UserVersion::OnlyMajor(14))
+        );
+
+        for contents in ["# no version yet\n", "# pinned\n14\n16", "# pinned\n1bad"] {
+            std::fs::write(&file, contents).unwrap();
+            assert_eq!(get_user_version_for_file(&file, &config), None);
+        }
+    }
+
+    #[test]
     fn test_direct_to_version() {
         let user_version = UserVersionReader::Direct(UserVersion::OnlyMajor(14))
             .into_user_version(&FnmConfig::default());
