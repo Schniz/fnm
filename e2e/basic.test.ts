@@ -29,6 +29,19 @@ for (const shell of [Bash, Zsh, Fish, PowerShell, WinCmd]) {
         .execute(shell)
     })
 
+    test(`.node-version with comment lines`, async () => {
+      await writeFile(
+        join(testCwd(), ".node-version"),
+        "# Same version as CI\nv8.11.3\n# Pinned for compatibility\n",
+      )
+      await script(shell)
+        .then(shell.env({}))
+        .then(shell.call("fnm", ["install"]))
+        .then(shell.call("fnm", ["use"]))
+        .then(testNodeVersion(shell, "v8.11.3"))
+        .execute(shell)
+    })
+
     test(`.node-version`, async () => {
       await writeFile(join(testCwd(), ".node-version"), "v8.11.3")
       await script(shell)
