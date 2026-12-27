@@ -204,10 +204,10 @@ fnm is also supported but is not entirely covered. You can set up a startup scri
 
 ```batch
 @echo off
-:: for /F will launch a new instance of cmd so we create a guard to prevent an infnite loop
+:: for /F will launch a new instance of cmd so we create a guard to prevent an infinite loop
 if not defined FNM_AUTORUN_GUARD (
     set "FNM_AUTORUN_GUARD=AutorunGuard"
-    FOR /f "tokens=*" %%z IN ('fnm env --use-on-cd') DO CALL %%z
+    FOR /f "tokens=*" %%z IN ('fnm env --use-on-cd --shell cmd') DO CALL %%z
 )
 ```
 
@@ -221,7 +221,7 @@ Then you can do something like this:
 ```batch
 :: %CMDER_ROOT%\bin\fnm_init.cmd
 @echo off
-FOR /f "tokens=*" %%z IN ('fnm env --use-on-cd') DO CALL %%z
+FOR /f "tokens=*" %%z IN ('fnm env --use-on-cd --shell cmd') DO CALL %%z
 ```
 
 - Add it to the startup script
