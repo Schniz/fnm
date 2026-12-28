@@ -143,13 +143,15 @@ This is done by evaluating the output of `fnm env`.
 > Check out the [Configuration](./docs/configuration.md) section to enable highly
 > recommended features, like automatic version switching.
 
-Adding a `.node-version` to your project is as simple as:
+To pin your project's Node.js version, add either a `.nvmrc` or a `.node-version` file. For example:
 
 ```bash
 $ node --version
 v14.18.3
 $ node --version > .node-version
 ```
+
+If both files exist and resolve to a version, fnm uses `.nvmrc`. See [Choosing a Node.js version file](./docs/configuration.md#choosing-a-nodejs-version-file) for details.
 
 Check out the following guides for the shell you use:
 

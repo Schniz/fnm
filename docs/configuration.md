@@ -10,15 +10,17 @@ Here’s a list of these features and capabilities:
 
 **✅ Highly recommended**
 
-`--use-on-cd` appends output to `fnm env`'s output that will hook into your shell upon changing directories, and will switch the Node.js version based on the requirements of the current directory, based on `.node-version` or `.nvmrc` (or `packages.json#engines#node` if `--resolve-engines` was enabled).
+`--use-on-cd` adds a shell hook to the output of `fnm env`. When you change directories, the hook switches Node.js versions according to the [project's version files](#choosing-a-nodejs-version-file).
 
-This allows you do avoid thinking about `fnm use`, and only `cd <DIR>` to make it work.
+### Choosing a Node.js version file
+
+Use either `.nvmrc` or `.node-version` to specify your project's Node.js version. If both files resolve to a version in the same directory, fnm uses `.nvmrc`. With `--resolve-engines`, fnm checks `package.json`'s `engines.node` last in that directory.
 
 ### `--version-file-strategy=recursive`
 
 **✅ Highly recommended**
 
-Makes `fnm use` and `fnm install` take parent directories into account when looking for a version file ("dotfile")--when no argument was given.
+When you run `fnm use` or `fnm install` without a version argument, the recursive strategy checks the current directory first, then each parent in turn. fnm uses the same file order in each directory.
 
 So, let's say we have the following directory structure:
 
