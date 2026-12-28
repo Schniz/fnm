@@ -110,6 +110,17 @@ Then, [set up your shell for fnm](#shell-setup)
 - Make it available globally on `PATH` environment variable
 - [Set up your shell for fnm](#shell-setup)
 
+### Node.js cannot find `libatomic.so.1` on Linux
+
+If `fnm install` succeeds but `node --version` fails with
+`libatomic.so.1: cannot open shared object file`, the installed Node.js binary
+needs a system library that is missing. Install the package for your distribution:
+
+- AlmaLinux and RHEL: `sudo dnf install libatomic`
+- Debian and Ubuntu: `sudo apt install libatomic1`
+
+Then run `node --version` again. There is no need to reinstall Node.js with fnm.
+
 ### Removing
 
 To remove fnm (😢), just delete the `.fnm` folder in your home directory. You should also edit your shell configuration to remove any references to fnm (ie. read [Shell Setup](#shell-setup), and do the opposite).
