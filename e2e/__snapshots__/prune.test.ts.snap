@@ -1,0 +1,273 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`Bash --dry-run lists the versions without removing them: Bash 1`] = `
+"set -e
+fnm prune --dry-run > stdout.txt"
+`;
+
+exports[`Bash --minor keeps the newest of each minor: Bash 1`] = `
+"set -e
+fnm prune --minor --force > stdout.txt"
+`;
+
+exports[`Bash aborts when stdin is closed: Bash 1`] = `
+"set -e
+fnm prune </dev/null > stdout.txt"
+`;
+
+exports[`Bash aborts when the confirmation is empty: Bash 1`] = `
+"set -e
+echo "" | fnm prune > stdout.txt"
+`;
+
+exports[`Bash groups 0.x versions by minor without --minor: Bash 1`] = `
+"set -e
+fnm prune --force > stdout.txt"
+`;
+
+exports[`Bash keeps aliased and default versions: Bash 1`] = `
+"set -e
+fnm alias 14.0.0 lts-fermium
+fnm alias 16.0.0 work
+fnm default 18.0.0
+fnm prune --force > stdout.txt
+(fnm ls) | grep work || (echo "Expected output to contain work" && exit 1)"
+`;
+
+exports[`Bash keeps the current version: Bash 1`] = `
+"set -e
+eval "$(fnm env)"
+fnm use 16.0.0
+fnm prune --force > stdout.txt"
+`;
+
+exports[`Bash removes old versions and keeps the newest of each major: Bash 1`] = `
+"set -e
+fnm install 8.11.3
+fnm install 8.10.0
+fnm install 6.11.3
+fnm prune --force > stdout.txt
+if [ "$(fnm exec --using=8 -- node -v)" != "v8.11.3" ]; then
+  echo "Expected node version after pruning to be v8.11.3. Got $(fnm exec --using=8 -- node -v)"
+  exit 1
+fi"
+`;
+
+exports[`Bash removes the versions when the confirmation is accepted: Bash 1`] = `
+"set -e
+echo y | fnm prune > stdout.txt"
+`;
+
+exports[`Bash reports when there is nothing to prune: Bash 1`] = `
+"set -e
+fnm prune > stdout.txt"
+`;
+
+exports[`Bash shows the list and the prompt with "quiet" log level: Bash 1`] = `
+"set -e
+echo y | fnm --log-level quiet prune > stdout.txt"
+`;
+
+exports[`Bash warns about global modules: Bash 1`] = `
+"set -e
+fnm prune --dry-run > stdout.txt"
+`;
+
+exports[`Fish --dry-run lists the versions without removing them: Fish 1`] = `"fnm prune --dry-run > stdout.txt; or exit 1"`;
+
+exports[`Fish --minor keeps the newest of each minor: Fish 1`] = `"fnm prune --minor --force > stdout.txt; or exit 1"`;
+
+exports[`Fish aborts when stdin is closed: Fish 1`] = `"fnm prune </dev/null > stdout.txt; or exit 1"`;
+
+exports[`Fish aborts when the confirmation is empty: Fish 1`] = `"echo "" | fnm prune > stdout.txt; or exit 1"`;
+
+exports[`Fish groups 0.x versions by minor without --minor: Fish 1`] = `"fnm prune --force > stdout.txt; or exit 1"`;
+
+exports[`Fish keeps aliased and default versions: Fish 1`] = `
+"fnm alias 14.0.0 lts-fermium
+fnm alias 16.0.0 work
+fnm default 18.0.0
+fnm prune --force > stdout.txt; or exit 1
+begin; fnm ls; end | grep work; or echo "Expected output to contain work" && exit 1"
+`;
+
+exports[`Fish keeps the current version: Fish 1`] = `
+"fnm env | source
+fnm use 16.0.0
+fnm prune --force > stdout.txt; or exit 1"
+`;
+
+exports[`Fish removes old versions and keeps the newest of each major: Fish 1`] = `
+"fnm install 8.11.3
+fnm install 8.10.0
+fnm install 6.11.3
+fnm prune --force > stdout.txt; or exit 1
+set ____test____ (fnm exec --using=8 -- node -v)
+if test "$____test____" != "v8.11.3"
+  echo "Expected node version after pruning to be v8.11.3. Got $____test____"
+  exit 1
+end"
+`;
+
+exports[`Fish removes the versions when the confirmation is accepted: Fish 1`] = `"echo y | fnm prune > stdout.txt; or exit 1"`;
+
+exports[`Fish reports when there is nothing to prune: Fish 1`] = `"fnm prune > stdout.txt; or exit 1"`;
+
+exports[`Fish shows the list and the prompt with "quiet" log level: Fish 1`] = `"echo y | fnm --log-level quiet prune > stdout.txt; or exit 1"`;
+
+exports[`Fish warns about global modules: Fish 1`] = `"fnm prune --dry-run > stdout.txt; or exit 1"`;
+
+exports[`PowerShell --dry-run lists the versions without removing them: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+fnm prune --dry-run | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }"
+`;
+
+exports[`PowerShell --minor keeps the newest of each minor: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+fnm prune --minor --force | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }"
+`;
+
+exports[`PowerShell aborts when stdin is closed: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+@() | fnm prune | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }"
+`;
+
+exports[`PowerShell aborts when the confirmation is empty: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+echo "" | fnm prune | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }"
+`;
+
+exports[`PowerShell groups 0.x versions by minor without --minor: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+fnm prune --force | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }"
+`;
+
+exports[`PowerShell keeps aliased and default versions: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+fnm alias 14.0.0 lts-fermium
+fnm alias 16.0.0 work
+fnm default 18.0.0
+fnm prune --force | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }
+$($__out__ = $(fnm ls | Select-String work); if ($__out__ -eq $null) { exit 1 } else { $__out__ })"
+`;
+
+exports[`PowerShell keeps the current version: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+fnm env | Out-String | Invoke-Expression
+fnm use 16.0.0
+fnm prune --force | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }"
+`;
+
+exports[`PowerShell removes old versions and keeps the newest of each major: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+fnm install 8.11.3
+fnm install 8.10.0
+fnm install 6.11.3
+fnm prune --force | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }
+if ( "$(fnm exec --using=8 -- node -v)" -ne "v8.11.3" ) { echo "Expected node version after pruning to be v8.11.3. Got $(fnm exec --using=8 -- node -v)"; exit 1 }"
+`;
+
+exports[`PowerShell removes the versions when the confirmation is accepted: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+echo y | fnm prune | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }"
+`;
+
+exports[`PowerShell reports when there is nothing to prune: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+fnm prune | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }"
+`;
+
+exports[`PowerShell shows the list and the prompt with "quiet" log level: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+echo y | fnm --log-level quiet prune | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }"
+`;
+
+exports[`PowerShell warns about global modules: PowerShell 1`] = `
+"$ErrorActionPreference = "Stop"
+fnm prune --dry-run | Out-File stdout.txt -Encoding UTF8
+if ($LASTEXITCODE -ne 0) { exit 1 }"
+`;
+
+exports[`Zsh --dry-run lists the versions without removing them: Zsh 1`] = `
+"set -e
+fnm prune --dry-run > stdout.txt"
+`;
+
+exports[`Zsh --minor keeps the newest of each minor: Zsh 1`] = `
+"set -e
+fnm prune --minor --force > stdout.txt"
+`;
+
+exports[`Zsh aborts when stdin is closed: Zsh 1`] = `
+"set -e
+fnm prune </dev/null > stdout.txt"
+`;
+
+exports[`Zsh aborts when the confirmation is empty: Zsh 1`] = `
+"set -e
+echo "" | fnm prune > stdout.txt"
+`;
+
+exports[`Zsh groups 0.x versions by minor without --minor: Zsh 1`] = `
+"set -e
+fnm prune --force > stdout.txt"
+`;
+
+exports[`Zsh keeps aliased and default versions: Zsh 1`] = `
+"set -e
+fnm alias 14.0.0 lts-fermium
+fnm alias 16.0.0 work
+fnm default 18.0.0
+fnm prune --force > stdout.txt
+(fnm ls) | grep work || (echo "Expected output to contain work" && exit 1)"
+`;
+
+exports[`Zsh keeps the current version: Zsh 1`] = `
+"set -e
+eval "$(fnm env)"
+fnm use 16.0.0
+fnm prune --force > stdout.txt"
+`;
+
+exports[`Zsh removes old versions and keeps the newest of each major: Zsh 1`] = `
+"set -e
+fnm install 8.11.3
+fnm install 8.10.0
+fnm install 6.11.3
+fnm prune --force > stdout.txt
+if [ "$(fnm exec --using=8 -- node -v)" != "v8.11.3" ]; then
+  echo "Expected node version after pruning to be v8.11.3. Got $(fnm exec --using=8 -- node -v)"
+  exit 1
+fi"
+`;
+
+exports[`Zsh removes the versions when the confirmation is accepted: Zsh 1`] = `
+"set -e
+echo y | fnm prune > stdout.txt"
+`;
+
+exports[`Zsh reports when there is nothing to prune: Zsh 1`] = `
+"set -e
+fnm prune > stdout.txt"
+`;
+
+exports[`Zsh shows the list and the prompt with "quiet" log level: Zsh 1`] = `
+"set -e
+echo y | fnm --log-level quiet prune > stdout.txt"
+`;
+
+exports[`Zsh warns about global modules: Zsh 1`] = `
+"set -e
+fnm prune --dry-run > stdout.txt"
+`;
