@@ -67,10 +67,9 @@ pub fn get_user_version_for_file(
     path: impl AsRef<Path>,
     config: &FnmConfig,
 ) -> Option<UserVersion> {
-    let is_pkg_json = match path.as_ref().file_name() {
-        Some(name) => name == "package.json",
-        None => false,
-    };
+    let path = path.as_ref();
+    let file_name = path.file_name().and_then(|name| name.to_str());
+    let is_pkg_json = file_name == Some("package.json");
     let file = std::fs::File::open(path).ok()?;
     let file = {
         let mut reader = DecodeReaderBytes::new(file);
@@ -86,7 +85,19 @@ pub fn get_user_version_for_file(
         }
         (Ok(version), false, _) => {
             info!("Found string {version:?} in version file");
-            UserVersion::from_str(version.trim()).ok()
+            let version = version.trim();
+            if file_name == Some(".node-version") && version.contains('#') {
+                let mut entries = version
+                    .lines()
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty() && !line.starts_with('#'));
+                let entry = entries.next()?;
+                if entries.next().is_some() {
+                    return None;
+                }
+                return UserVersion::from_str(entry).ok();
+            }
+            UserVersion::from_str(version).ok()
         }
         (Ok(pkg_json), true, true) => {
             let pkg_json = serde_json::from_str::<PackageJson>(&pkg_json).ok();
