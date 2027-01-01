@@ -1,6 +1,4 @@
-use crate::version_file_strategy::VersionFileStrategy;
-
-use super::shell::Shell;
+use super::shell::{use_on_cd_hook, Shell};
 use indoc::formatdoc;
 use std::path::Path;
 
@@ -26,28 +24,9 @@ impl Shell for Bash {
     }
 
     fn use_on_cd(&self, config: &crate::config::FnmConfig) -> anyhow::Result<String> {
-        let version_file_exists_condition = if config.resolve_engines() {
-            "-f .node-version || -f .nvmrc || -f package.json"
-        } else {
-            "-f .node-version || -f .nvmrc"
-        };
-        let autoload_hook = match config.version_file_strategy() {
-            VersionFileStrategy::Local => formatdoc!(
-                r"
-                    if [[ {version_file_exists_condition} ]]; then
-                        fnm use --silent-if-unchanged
-                    fi
-                ",
-                version_file_exists_condition = version_file_exists_condition,
-            ),
-            VersionFileStrategy::Recursive => String::from(r"fnm use --silent-if-unchanged"),
-        };
         Ok(formatdoc!(
             r#"
-                __fnm_use_if_file_found() {{
-                    {autoload_hook}
-                }}
-
+                {autoload_hook}
                 __fnmcd() {{
                     \cd "$@" || return $?
                     __fnm_use_if_file_found
@@ -55,7 +34,7 @@ impl Shell for Bash {
 
                 alias cd=__fnmcd
             "#,
-            autoload_hook = autoload_hook
+            autoload_hook = use_on_cd_hook(config, "__fnm_use_if_file_found", "BASH_SUBSHELL")
         ))
     }
 }

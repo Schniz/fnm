@@ -1,15 +1,17 @@
 use super::command::Command;
 use super::r#use::Use;
 use crate::config::FnmConfig;
-use crate::fs::symlink_dir;
+use crate::fs::{shallow_read_symlink, symlink_dir};
 use crate::outln;
 use crate::path_ext::PathExt;
 use crate::shell::{infer_shell, Shell, Shells};
+use anyhow::Context;
 use clap::ValueEnum;
 use colored::Colorize;
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::io::IsTerminal;
+use std::path::Path;
 use thiserror::Error;
 
 #[derive(clap::Parser, Debug, Default)]
@@ -26,6 +28,9 @@ pub struct Env {
     /// Print the script to change Node versions every directory change
     #[clap(long)]
     use_on_cd: bool,
+    /// Copy the current shell's link and print the new link name for the cd hook.
+    #[clap(long, hide = true)]
+    fork_multishell: Option<std::path::PathBuf>,
 }
 
 fn generate_symlink_path() -> String {
@@ -37,17 +42,28 @@ fn generate_symlink_path() -> String {
     )
 }
 
-fn make_symlink(config: &FnmConfig) -> Result<std::path::PathBuf, Error> {
-    let base_dir = config.multishell_storage().ensure_exists_silently();
-    let mut temp_dir = base_dir.join(generate_symlink_path());
+fn make_symlink(base_dir: &Path, target: &Path) -> Result<String, Error> {
+    let mut name = generate_symlink_path();
 
-    while temp_dir.exists() {
-        temp_dir = base_dir.join(generate_symlink_path());
+    while base_dir.join(&name).exists() {
+        name = generate_symlink_path();
     }
 
-    match symlink_dir(config.default_version_dir(), &temp_dir) {
-        Ok(()) => Ok(temp_dir),
-        Err(source) => Err(Error::CantCreateSymlink { source, temp_dir }),
+    let temp_dir = base_dir.join(&name);
+    symlink_dir(target, &temp_dir)
+        .map_err(|source| Error::CantCreateSymlink { source, temp_dir })?;
+    Ok(name)
+}
+
+fn fork_multishell(current: &Path) -> Result<String, Error> {
+    match shallow_read_symlink(current) {
+        Ok(target) => make_symlink(
+            current.parent().context("Invalid multishell path")?,
+            &target,
+        ),
+        // If the runtime directory was cleared, `fnm use` will recreate the link.
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(generate_symlink_path()),
+        Err(source) => Err(Error::CantReadSymlink { source }),
     }
 }
 
@@ -91,7 +107,13 @@ impl Command for Env {
             );
         }
 
-        let multishell_path = make_symlink(config)?;
+        if let Some(current) = self.fork_multishell {
+            println!("{}", fork_multishell(&current)?);
+            return Ok(());
+        }
+
+        let storage = config.multishell_storage().ensure_exists_silently();
+        let multishell_path = storage.join(make_symlink(&storage, &config.default_version_dir())?);
         let base_dir = config.base_dir_with_default();
 
         let env_vars = [
@@ -181,6 +203,8 @@ pub enum Error {
         shells_as_string()
     )]
     CantInferShell,
+    #[error("Can't read the current multishell link: {source}")]
+    CantReadSymlink { source: std::io::Error },
     #[error("Can't create the symlink for multishells at {temp_dir:?}. Maybe there are some issues with permissions for the directory? {source}")]
     CantCreateSymlink {
         #[source]
