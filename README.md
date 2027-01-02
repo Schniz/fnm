@@ -18,7 +18,7 @@
 
 🚀 Built with speed in mind
 
-📂 Works with `.node-version` and `.nvmrc` files
+📂 Works with `.node-version` and `.nvmrc` files. [Set up your shell](#shell-setup) with `fnm env --use-on-cd` to switch versions automatically when you change directories.
 
 ## Installation
 
@@ -79,6 +79,8 @@ Then, [set up your shell for fnm](#shell-setup)
 ```sh
 winget install Schniz.fnm
 ```
+
+Then, [set up your shell for fnm](#shell-setup)
 
 #### Using Scoop (Windows)
 
